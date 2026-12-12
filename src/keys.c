@@ -9,7 +9,8 @@
 static int selret_magic();
 
 int find_keyname(enum Keys* at, const char* name) {
-  for (size_t i = 0; i < LEN(KEY_MAPPINGS); i++) {
+  // KEY_NAMES, not KEY_MAPPINGS: NONE has a name but no key sequence
+  for (size_t i = 0; i < LEN(KEY_NAMES); i++) {
     if (strcmp(KEY_NAMES[i], name) == 0) {
       *at = (enum Keys)i;
       return 0;

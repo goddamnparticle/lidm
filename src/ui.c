@@ -539,40 +539,38 @@ static void print_box() {
 }
 
 static void print_footer() {
-  bool fido_enabled = g_config->functions.fido != NONE;
+  // keys set to NONE are disabled, don't show them
+  const struct {
+    const char* NNULLABLE name;
+    enum Keys key;
+  } items[] = {
+      {g_config->strings.f_poweroff, g_config->functions.poweroff},
+      {g_config->strings.f_reboot, g_config->functions.reboot},
+      {g_config->strings.f_fido, g_config->functions.fido},
+      {g_config->strings.f_refresh, g_config->functions.refresh},
+  };
 
-  size_t bsize = utf8len(g_config->strings.f_poweroff) +
-                 utf8len(KEY_NAMES[g_config->functions.poweroff]) +
-                 utf8len(g_config->strings.f_reboot) +
-                 utf8len(KEY_NAMES[g_config->functions.reboot]) +
-                 utf8len(g_config->strings.f_refresh) +
-                 utf8len(KEY_NAMES[g_config->functions.refresh]);
-
-  bsize += (2 * 2) + (3 * 1);
-
-  if (fido_enabled) {
-    bsize += utf8len(g_config->strings.f_fido) +
-             utf8len(KEY_NAMES[g_config->functions.fido]) + 2 + 1;
+  // "name key", separated by two spaces
+  size_t bsize = 0;
+  for (size_t i = 0; i < LEN(items); i++) {
+    if (items[i].key == NONE) continue;
+    if (bsize != 0) bsize += 2;
+    bsize += utf8len(items[i].name) + 1 + utf8len(KEY_NAMES[items[i].key]);
   }
+  if (bsize == 0) return;
 
   uint row = window.ws_row - 1;
   uint col = window.ws_col - 2 - bsize;
+  printf("\x1b[%d;%dH", row, col);
 
-  printf("\x1b[%d;%dH%s \x1b[%sm%s\x1b[%sm  %s \x1b[%sm%s\x1b[%sm  ", row, col,
-         g_config->strings.f_poweroff, g_config->colors.e_key,
-         KEY_NAMES[g_config->functions.poweroff], g_config->colors.fg,
-         g_config->strings.f_reboot, g_config->colors.e_key,
-         KEY_NAMES[g_config->functions.reboot], g_config->colors.fg);
-
-  if (fido_enabled) {
-    printf("%s \x1b[%sm%s\x1b[%sm  ", g_config->strings.f_fido,
-           g_config->colors.e_key, KEY_NAMES[g_config->functions.fido],
+  bool first = true;
+  for (size_t i = 0; i < LEN(items); i++) {
+    if (items[i].key == NONE) continue;
+    printf("%s%s \x1b[%sm%s\x1b[%sm", first ? "" : "  ", items[i].name,
+           g_config->colors.e_key, KEY_NAMES[items[i].key],
            g_config->colors.fg);
+    first = false;
   }
-
-  printf("%s \x1b[%sm%s\x1b[%sm", g_config->strings.f_refresh,
-         g_config->colors.e_key, KEY_NAMES[g_config->functions.refresh],
-         g_config->colors.fg);
 }
 
 void print_err(const char* msg) {
