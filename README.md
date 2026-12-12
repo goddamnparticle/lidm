@@ -36,6 +36,7 @@ But [according to farouk](https://github.com/javalsai/lidm/issues/91#issuecommen
 - Experimental Xorg support[\*](https://github.com/javalsai/lidm/pull/80?#issuecomment-3764073217) and wayland sessions, while supporting the default user shell (if enabled in config)
 - Init agnostic (systemd, dinit, runit, openrc and s6).
 - Supports [fido yubikeys](./docs/yubikey.md) (via pam_u2f).
+- Optional [background animations](#animations) (matrix, colormix, game of life) ported from [ly](https://codeberg.org/fairyglade/ly), with no extra dependencies.
 
 # Table of Contents
 
@@ -46,6 +47,7 @@ But [according to farouk](https://github.com/javalsai/lidm/issues/91#issuecommen
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Configuring](#configuring)
+  - [Animations](#animations)
 - [PAM](#pam)
 - [Contributing](#contributing)
 - [License](#license)
@@ -111,6 +113,24 @@ Colors are gonna be put inside `\x1b[...m`, if you don't know what this is check
 
 > [!TIP]
 > If you don't like seeing an element, you can change the fg color of it to be the same as the bg, making it invisible.
+
+## Animations
+
+An animation can be drawn behind the login box, set it in the `[animation]` table (all keys are in [`lidm-config(5)`](./assets/man/lidm-config.5)):
+
+```ini
+[animation]
+type = "colormix" # "none", "matrix", "colormix" or "gameoflife"
+colormix_col1 = "#1E1E2E"
+colormix_col2 = "#89B4FA"
+colormix_col3 = "#CBA6F7"
+```
+
+They only redraw what changed and write each frame at once, so they stay cheap even on a big framebuffer console. The algorithms are ported from [ly](https://codeberg.org/fairyglade/ly) (WTFPL), and so is the _cascade_ easter egg after `auth_fails` failed logins.
+
+On the linux console (`TERM=linux`) colors are mapped to the 16 console colors, `console_palette = true` loads the exact colors into the console palette instead. Make sure the console font has the block characters (`░▒▓█▀`), e.g. `ter-u32b` from Terminus (`ter-1*` fonts lack some of them).
+
+To build without animations at all use `make ANIMATIONS=0`.
 
 # PAM
 
