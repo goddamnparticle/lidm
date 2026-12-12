@@ -127,6 +127,31 @@ BUILD(strings, STRINGS, TABLE_STRINGS);
 
 BUILD(behavior, BEHAVIOR, TABLE_BEHAVIOR);
 
+// background animations, ignored if built with ANIMATIONS=0
+// colors are "#RRGGBB" strings, frame_delay = 0 picks the animation's default
+#define TABLE_ANIMATION(F, name)                             \
+  F(char* NNULLABLE, type, STRING, "none", name)             \
+  F(long long, frame_delay, NUMBER, 0, name)                 \
+  F(long long, timeout, NUMBER, 0, name)                     \
+  F(char* NNULLABLE, color_mode, STRING, "auto", name)       \
+  F(bool, console_palette, BOOL, false, name)                \
+  F(long long, auth_fails, NUMBER, 10, name)                 \
+  F(char* NNULLABLE, matrix_fg, STRING, "#00FF00", name)     \
+  F(char* NNULLABLE, matrix_head, STRING, "#FFFFFF", name)   \
+  F(long long, matrix_min_cp, NUMBER, 33, name)              \
+  F(long long, matrix_max_cp, NUMBER, 123, name)             \
+  F(char* NNULLABLE, colormix_col1, STRING, "#FF0000", name) \
+  F(char* NNULLABLE, colormix_col2, STRING, "#0000FF", name) \
+  F(char* NNULLABLE, colormix_col3, STRING, "#000000", name) \
+  F(bool, colormix_halfblock, BOOL, false, name)             \
+  F(char* NNULLABLE, gol_fg, STRING, "#00FF00", name)        \
+  F(long long, gol_density, NUMBER, 40, name)                \
+  F(char* NNULLABLE, gol_birth, STRING, "3", name)           \
+  F(char* NNULLABLE, gol_survival, STRING, "23", name)       \
+  F(long long, gol_entropy, NUMBER, 10, name)
+
+BUILD(animation, ANIMATION, TABLE_ANIMATION);
+
 //// CONFIG
 struct config {
   struct table_colors colors;
@@ -134,6 +159,7 @@ struct config {
   struct table_functions functions;
   struct table_strings strings;
   struct table_behavior behavior;
+  struct table_animation animation;
 };
 
 static const struct config DEFAULT_CONFIG = {
@@ -142,6 +168,7 @@ static const struct config DEFAULT_CONFIG = {
     .functions = DEFAULT_TABLE_FUNCTIONS,
     .strings = DEFAULT_TABLE_STRINGS,
     .behavior = DEFAULT_TABLE_BEHAVIOR,
+    .animation = DEFAULT_TABLE_ANIMATION,
 };
 
 struct introspection_table {
@@ -162,6 +189,8 @@ static const struct introspection_table CONFIG_INSTROSPECTION[] = {
      LEN(INTROS_TABLE_STRINGS)},
     {"behavior", offsetof(struct config, behavior), INTROS_TABLE_BEHAVIOR,
      LEN(INTROS_TABLE_BEHAVIOR)},
+    {"animation", offsetof(struct config, animation), INTROS_TABLE_ANIMATION,
+     LEN(INTROS_TABLE_ANIMATION)},
 };
 
 //// FUNCTIONS

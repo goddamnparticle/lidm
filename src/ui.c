@@ -21,6 +21,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "anim/anim.h"
 #include "auth.h"
 #include "efield.h"
 #include "keys.h"
@@ -89,9 +90,13 @@ void setup(struct config* config) {
   (void)signal(SIGINT, signal_handler);
   (void)signal(SIGWINCH, process_sigwinch);
   (void)fflush(stdout);
+
+  anim_setup(config);
 }
 
 static struct uint_point box_start = {.x = 0, .y = 0};
+// the head is only reprinted when the time string changes, unless forced
+static bool head_force = true;
 
 #define STRFTIME_PREALLOC 64
 #define TM_YEAR_EPOCH 1900
@@ -200,6 +205,7 @@ void scratch_print_ui() {
 
   if (window.ws_row < BOX_HEIGHT + (INNER_BOX_OUT_MARGIN * 2) ||
       window.ws_col < BOX_WIDTH + (INNER_BOX_OUT_MARGIN * 2)) {
+    anim_pause();
     printf("\033[2J\033[H"); // Clear screen
     printf("\x1b[1;31mScreen too small\x1b[0m\n");
     printf("\x1b[%s;%sm\x1b[2J", g_config->colors.bg, g_config->colors.fg);
@@ -208,6 +214,11 @@ void scratch_print_ui() {
 
   printf("\033[2J\033[H\033c"); // Clear screen
   draw_bg();
+  head_force = true;
+
+  // keep the animation off the box, error and PAM message rows
+  anim_layout(window.ws_col, window.ws_row);
+  anim_mask((int)box_start.x, (int)box_start.y - 1, BOX_WIDTH, BOX_HEIGHT + 3);
 
   /// PRINTING
   // printf box
@@ -282,9 +293,15 @@ int load(struct Vector* users, struct Vector* sessions) {
       ui_update_cursor_focus();
     }
 
+    if (anim_tick()) {
+      ui_update_cursor_focus();
+      printf("\x1b[?25h");
+    }
+    long long wait_ms = anim_timeout_ms(ms_time);
+
     struct timeval tv;
-    tv.tv_usec = (ms_time % MS_PER_S) * US_PER_MS;
-    tv.tv_sec = ms_time / MS_PER_S;
+    tv.tv_usec = (wait_ms % MS_PER_S) * US_PER_MS;
+    tv.tv_sec = wait_ms / MS_PER_S;
 
     (void)fflush(stdout);
     if (!read_press_nb(&len, seq, &tv)) continue;
@@ -317,6 +334,7 @@ int load(struct Vector* users, struct Vector* sessions) {
           if (!launch(st_user().username, "",
                       st_session(g_config->behavior.include_defshell),
                       &restore_all, g_config)) {
+            anim_auth_failed();
             print_passwd(utf8len(of_passwd.efield.content), true);
             ui_update_cursor_focus();
           } else {
@@ -342,6 +360,7 @@ int load(struct Vector* users, struct Vector* sessions) {
         if (!launch(st_user().username, of_passwd.efield.content,
                     st_session(g_config->behavior.include_defshell),
                     &restore_all, g_config)) {
+          anim_auth_failed();
           print_passwd(utf8len(of_passwd.efield.content), true);
           ui_update_cursor_focus();
         } else {
@@ -371,7 +390,16 @@ uint8_t get_render_pos_offset(struct opts_field* self, uint8_t maxlen) {
 }
 
 void print_head() {
+  static char* NULLABLE last_time = NULL;
   char* fmtd_time = fmt_time(g_config->behavior.timefmt);
+  if (!fmtd_time) return;
+  if (!head_force && last_time && strcmp(last_time, fmtd_time) == 0) {
+    free(fmtd_time);
+    return;
+  }
+  head_force = false;
+  free(last_time);
+  last_time = fmtd_time;
   size_t len_tm = utf8len(fmtd_time);
 
   // calculate the space available for the host name
@@ -403,8 +431,6 @@ void print_head() {
   printf("\x1b[%dG\x1b[%sm%s\x1b[%sm",
          box_start.x + BOX_WIDTH - 1 - BOX_HMARGIN - (uint)len_tm,
          g_config->colors.e_date, fmtd_time, g_config->colors.fg);
-
-  free(fmtd_time);
 }
 
 void print_session(struct session session, bool multiple) {
@@ -557,6 +583,7 @@ static void print_footer() {
 
   uint row = window.ws_row - 1;
   uint col = window.ws_col - 2 - bsize;
+  anim_mask((int)col, (int)row, (int)bsize, 1);
 
   printf("\x1b[%d;%dH%s \x1b[%sm%s\x1b[%sm  %s \x1b[%sm%s\x1b[%sm  ", row, col,
          g_config->strings.f_poweroff, g_config->colors.e_key,
@@ -586,12 +613,14 @@ void print_pam_msg(const char* msg, int msg_style) {
       (msg_style == PAM_ERROR_MSG) ? g_config->colors.err : g_config->colors.fg;
   printf("\x1b[%d;%dH\x1b[K\x1b[%sm%.*s\x1b[%sm", row, box_start.x, color,
          BOX_WIDTH, msg, g_config->colors.fg);
+  anim_damage_row((int)row);
   (void)fflush(stdout);
 }
 
 void clear_pam_msg(void) {
   uint row = box_start.y + BOX_HEIGHT + 1;
   printf("\x1b[%d;%dH\x1b[K", row, box_start.x);
+  anim_damage_row((int)row);
   (void)fflush(stdout);
 }
 
@@ -608,6 +637,7 @@ void print_errno(const char* descr) {
 }
 
 void restore_all() {
+  anim_teardown();
   // restore cursor pos, restore screen and show cursor
   (void)printf("\x1b[u\x1b[?47l\x1b[?25h");
   tcsetattr(STDOUT_FILENO, TCSANOW, &orig_term);

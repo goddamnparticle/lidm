@@ -28,6 +28,14 @@ LIBS = -lpam
 # includes all headers in `$(IDIR)` and compiles everything in `$(CDIR)`
 DEPS = $(wildcard $(IDIR)/*.h $(IDIR)/**/*.h)
 _SOURCES = $(wildcard $(CDIR)/*.c) $(wildcard $(CDIR)/**/*.c)
+# background animations, `make ANIMATIONS=0` leaves them out entirely
+# (run `make clean` when toggling it)
+ANIMATIONS ?= 1
+ifeq ($(ANIMATIONS),0)
+	_SOURCES := $(filter-out $(CDIR)/anim/%,$(_SOURCES))
+	_DFLAGS += -DLIDM_NO_ANIMATIONS
+endif
+
 OBJ = $(patsubst $(CDIR)/%.c,$(ODIR)/%.o,$(_SOURCES))
 
 $(ODIR)/%.o: $(CDIR)/%.c $(DEPS)
