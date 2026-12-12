@@ -92,6 +92,8 @@ void setup(struct config* config) {
 }
 
 static struct uint_point box_start = {.x = 0, .y = 0};
+// nothing but a warning is drawn, box_start is meaningless
+static bool screen_too_small = false;
 
 #define STRFTIME_PREALLOC 64
 #define TM_YEAR_EPOCH 1900
@@ -135,6 +137,7 @@ char* trunc_gethostname(size_t maxlen, const char* const ELLIPSIS) {
 }
 
 void ui_update_cursor_focus() {
+  if (screen_too_small) return;
   uint8_t line = box_start.y;
   uint8_t col = box_start.x + VALUES_COL;
 
@@ -159,6 +162,7 @@ void ui_update_cursor_focus() {
 }
 
 void ui_update_field(enum Input focused_input) {
+  if (screen_too_small) return;
   if (focused_input == PASSWD) {
     print_passwd(utf8len(of_passwd.efield.content), false);
   } else if (focused_input == SESSION) {
@@ -198,11 +202,13 @@ void scratch_print_ui() {
       .y = ((window.ws_row - BOX_HEIGHT) / 2),    // leave more space under
   };
 
-  if (window.ws_row < BOX_HEIGHT + (INNER_BOX_OUT_MARGIN * 2) ||
-      window.ws_col < BOX_WIDTH + (INNER_BOX_OUT_MARGIN * 2)) {
-    printf("\033[2J\033[H"); // Clear screen
-    printf("\x1b[1;31mScreen too small\x1b[0m\n");
-    printf("\x1b[%s;%sm\x1b[2J", g_config->colors.bg, g_config->colors.fg);
+  screen_too_small = window.ws_row < BOX_HEIGHT + (INNER_BOX_OUT_MARGIN * 2) ||
+                     window.ws_col < BOX_WIDTH + (INNER_BOX_OUT_MARGIN * 2);
+  if (screen_too_small) {
+    // clear with the theme colors first, then say why nothing is shown
+    printf("\x1b[%s;%sm\x1b[2J\x1b[H", g_config->colors.bg,
+           g_config->colors.fg);
+    printf("\x1b[1;31mScreen too small\x1b[%sm", g_config->colors.fg);
     return;
   }
 
@@ -371,6 +377,7 @@ uint8_t get_render_pos_offset(struct opts_field* self, uint8_t maxlen) {
 }
 
 void print_head() {
+  if (screen_too_small) return;
   char* fmtd_time = fmt_time(g_config->behavior.timefmt);
   size_t len_tm = utf8len(fmtd_time);
 
@@ -469,7 +476,7 @@ void print_user(struct user user, bool multiple) {
   if (multiple) {
     uint8_t maxlen = VALUE_MAXLEN - utf8len(g_config->strings.opts_pre) -
                      utf8len(g_config->strings.opts_post);
-    toprint += get_render_pos_offset(&of_session, maxlen);
+    toprint += get_render_pos_offset(&of_user, maxlen);
     size_t printlen = utf8seekn(toprint, maxlen) - toprint;
 
     printf("\r\x1b[%dC%s\x1b[%sm%.*s\x1b[%sm%s", box_start.x + VALUES_COL - 1,
