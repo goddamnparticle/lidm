@@ -248,9 +248,12 @@ int parse_config(struct config* NNULLABLE config, char* NNULLABLE path) {
     return 0; // Its fine now anyways
   }
 
-  bool ret = read_desktop(fd, config, config_line_handler);
+  int ret = read_desktop(fd, config, config_line_handler);
   (void)fclose(fd);
 
-  if (!ret) return -1;
+  // a display manager that refuses to start is worse than a partially
+  // applied config, so only log it
+  if (ret < 0)
+    log_printf("[E] config: parsing stopped at a malformed line in %s\n", path);
   return 0;
 }

@@ -25,17 +25,18 @@ int read_desktop(FILE* fd, void* ctx,
                                      char* value)) {
   char* table_name = NULL;
 
-  bool ret = -1;
+  // 0 on success (also for an empty file), negative on errors
+  int ret = 0;
   char* buf = NULL;
   size_t alloc_size = 0;
-  size_t read_size;
+  // getline returns -1 at EOF, which as a size_t never ended the loop: the
+  // last line was parsed again forever if it was a comment or empty
+  ssize_t read_size;
   while ((read_size = getline(&buf, &alloc_size, fd)) > 0) {
-    ret = 0;
-
     char* buf_start = trim_str(buf);
     size_t indent_size = buf_start - buf;
 
-    if (read_size - indent_size < 1) continue;
+    if ((size_t)read_size - indent_size < 1) continue;
     if (*buf_start == '#') continue;
 
     if (*buf_start == '[' && buf_start[strlen(buf_start) - 1] == ']') {
@@ -65,8 +66,8 @@ int read_desktop(FILE* fd, void* ctx,
       char* key = buf_start;
       buf_start[eq_idx] = '\0'; // the equal
       key = trim_str(key);
+      // trim_str already dropped the trailing newline
       char* value = &buf_start[eq_idx + 1];
-      if (buf_start[read_size - 1] == '\n') buf_start[read_size - 1] = '\0';
       value = trim_str(value);
 
       // Callback
