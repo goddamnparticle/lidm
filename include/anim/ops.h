@@ -27,6 +27,11 @@ extern const struct anim_ops ANIM_MATRIX;
 extern const struct anim_ops ANIM_COLORMIX;
 extern const struct anim_ops ANIM_GAMEOFLIFE;
 
+// cascade easter egg: read the VT screen into back+front (-1 if not on a
+// VT), and let everything fall one step (false once nothing can move)
+int cascade_capture(struct fb* NNULLABLE fb);
+bool cascade_step(struct fb* NNULLABLE fb);
+
 // xorshift32, seeded in anim_setup
 uint32_t anim_rand(void);
 // uniform-ish in [0, n), 0 if n == 0

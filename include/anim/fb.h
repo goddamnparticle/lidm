@@ -26,6 +26,9 @@ typedef uint32_t cell_t;
 // CELL(' ', 0, 0) and blends with the rest of the UI
 #define FB_PAL_THEME 0
 #define FB_PAL_MAX 16
+// FB_PAL_NATIVE + n is the terminal's own color n (0-15, ANSI order)
+#define FB_PAL_NATIVE FB_PAL_MAX
+#define FB_PAL_TOTAL (FB_PAL_NATIVE + 16)
 #define FB_EMPTY CELL(' ', FB_PAL_THEME, FB_PAL_THEME)
 
 enum fb_color_mode {
@@ -50,16 +53,21 @@ struct fb {
   bool all_dirty;
 
   enum fb_color_mode mode;
+  // write the animation colors into the VT palette (16 color mode on a VT)
+  bool console_palette;
+  uint8_t next_slot;
   uint8_t pal_len;
   // pre-rendered SGR parameters (without "\x1b[" and "m")
-  char fg_sgr[FB_PAL_MAX][24];
-  char bg_sgr[FB_PAL_MAX][24];
+  char fg_sgr[FB_PAL_TOTAL][24];
+  char bg_sgr[FB_PAL_TOTAL][24];
   const char* NNULLABLE theme_fg;
   const char* NNULLABLE theme_bg;
 };
 
+// `console_palette` is ignored unless in 16 color mode on a linux VT
 int fb_init(struct fb* NNULLABLE fb, enum fb_color_mode mode,
-            const char* NNULLABLE theme_fg, const char* NNULLABLE theme_bg);
+            bool console_palette, const char* NNULLABLE theme_fg,
+            const char* NNULLABLE theme_bg);
 // (re)allocate for a new size, everything becomes empty and dirty
 int fb_resize(struct fb* NNULLABLE fb, uint16_t w, uint16_t h);
 void fb_free(struct fb* NNULLABLE fb);
@@ -67,6 +75,9 @@ void fb_free(struct fb* NNULLABLE fb);
 // add a palette color, returns its index (or FB_PAL_THEME if full)
 uint8_t fb_pal_add(struct fb* NNULLABLE fb, struct rgb color);
 void fb_pal_reset(struct fb* NNULLABLE fb);
+// load the colors added with console_palette into the VT / undo it
+void fb_palette_apply(struct fb* NNULLABLE fb);
+void fb_palette_restore(void);
 // "#RRGGBB" or "RRGGBB", returns 0 on success
 int fb_parse_rgb(const char* NNULLABLE str, struct rgb* NNULLABLE out);
 

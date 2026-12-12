@@ -284,10 +284,10 @@ int load(struct Vector* users, struct Vector* sessions) {
   char seq[0xff];
   uint esc = 0;
   while (true) {
-    if (need_resize) {
+    if (need_resize || anim_take_redraw()) {
       need_resize = 0;
       scratch_print_ui();
-    } else {
+    } else if (!anim_blocking()) {
       // partial refresh
       print_head();
       ui_update_cursor_focus();
@@ -305,6 +305,7 @@ int load(struct Vector* users, struct Vector* sessions) {
 
     (void)fflush(stdout);
     if (!read_press_nb(&len, seq, &tv)) continue;
+    if (anim_blocking()) continue;
     if (*seq == '\x1b') {
       struct option_keys ansi_code = find_ansi(seq);
       if (ansi_code.is_some) {
@@ -334,9 +335,9 @@ int load(struct Vector* users, struct Vector* sessions) {
           if (!launch(st_user().username, "",
                       st_session(g_config->behavior.include_defshell),
                       &restore_all, g_config)) {
-            anim_auth_failed();
             print_passwd(utf8len(of_passwd.efield.content), true);
             ui_update_cursor_focus();
+            anim_auth_failed();
           } else {
             scratch_print_ui();
           }
@@ -360,9 +361,9 @@ int load(struct Vector* users, struct Vector* sessions) {
         if (!launch(st_user().username, of_passwd.efield.content,
                     st_session(g_config->behavior.include_defshell),
                     &restore_all, g_config)) {
-          anim_auth_failed();
           print_passwd(utf8len(of_passwd.efield.content), true);
           ui_update_cursor_focus();
+          anim_auth_failed();
         } else {
           scratch_print_ui();
         }

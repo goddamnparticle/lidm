@@ -8,6 +8,7 @@
 
 #include "anim/fb.h"
 #include "log.h"
+#include "macros.h"
 
 // standard VGA palette, ANSI order, used if the real one can't be read
 static const uint8_t VGA_PALETTE[16][3] = {
@@ -18,22 +19,58 @@ static const uint8_t VGA_PALETTE[16][3] = {
     {0x55, 0x55, 0xff}, {0xff, 0x55, 0xff}, {0x55, 0xff, 0xff},
     {0xff, 0xff, 0xff},
 };
+// palette used to match colors, and the VT one as found at startup
 static uint8_t console_pal[16][3];
+static uint8_t orig_pal[16][3];
+static bool palette_applied = false;
+// VT slots given to animation colors with console_palette, the ones that
+// also work as backgrounds go first
+static const uint8_t SLOT_ORDER[] = {1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14};
 
-int fb_init(struct fb* fb, enum fb_color_mode mode, const char* theme_fg,
-            const char* theme_bg) {
+int fb_init(struct fb* fb, enum fb_color_mode mode, bool console_palette,
+            const char* theme_fg, const char* theme_bg) {
   memset(fb, 0, sizeof(*fb));
   fb->mode = mode;
   fb->theme_fg = theme_fg;
   fb->theme_bg = theme_bg;
-  fb_pal_reset(fb);
+  for (int i = 0; i < 16; i++) {
+    char* fg_sgr = fb->fg_sgr[FB_PAL_NATIVE + i];
+    char* bg_sgr = fb->bg_sgr[FB_PAL_NATIVE + i];
+    if (i < 8)
+      (void)snprintf(fg_sgr, sizeof(fb->fg_sgr[0]), "22;3%d", i);
+    else
+      (void)snprintf(fg_sgr, sizeof(fb->fg_sgr[0]), "9%d", i - 8);
+    (void)snprintf(bg_sgr, sizeof(fb->bg_sgr[0]), "4%d", i % 8);
+  }
 
   if (mode == FB_16COLOR) {
     // GIO_CMAP only works on a linux VT, it's in ANSI order
-    if (ioctl(STDOUT_FILENO, GIO_CMAP, console_pal) != 0)
-      memcpy(console_pal, VGA_PALETTE, sizeof(console_pal));
+    if (ioctl(STDOUT_FILENO, GIO_CMAP, orig_pal) == 0) {
+      fb->console_palette = console_palette;
+    } else {
+      memcpy(orig_pal, VGA_PALETTE, sizeof(orig_pal));
+      if (console_palette)
+        log_puts("[E] anim: console_palette needs a linux VT, ignored\n");
+    }
   }
+  fb_pal_reset(fb);
   return 0;
+}
+
+void fb_palette_apply(struct fb* fb) {
+  if (!fb->console_palette) return;
+  if (ioctl(STDOUT_FILENO, PIO_CMAP, console_pal) != 0) {
+    log_perror("anim PIO_CMAP");
+    return;
+  }
+  palette_applied = true;
+}
+
+void fb_palette_restore(void) {
+  if (!palette_applied) return;
+  if (ioctl(STDOUT_FILENO, PIO_CMAP, orig_pal) != 0)
+    log_perror("anim PIO_CMAP restore");
+  palette_applied = false;
 }
 
 void fb_free(struct fb* fb) {
@@ -73,6 +110,8 @@ int fb_resize(struct fb* fb, uint16_t w, uint16_t h) {
 }
 
 void fb_pal_reset(struct fb* fb) {
+  memcpy(console_pal, orig_pal, sizeof(console_pal));
+  fb->next_slot = 0;
   fb->pal_len = 1; // index 0 is the theme, emitted verbatim
   fb->fg_sgr[FB_PAL_THEME][0] = '\0';
   fb->bg_sgr[FB_PAL_THEME][0] = '\0';
@@ -113,13 +152,23 @@ uint8_t fb_pal_add(struct fb* fb, struct rgb color) {
   } else {
     // bright fg sets the "intensity" attribute on the VT, so normal colors
     // must explicitly clear it again
-    int fg = nearest_console_color(color, 16);
+    int fg;
+    if (fb->console_palette && fb->next_slot < LEN(SLOT_ORDER)) {
+      // exact color: redefine a slot of the VT palette
+      fg = SLOT_ORDER[fb->next_slot++];
+      console_pal[fg][0] = color.r;
+      console_pal[fg][1] = color.g;
+      console_pal[fg][2] = color.b;
+    } else {
+      fg = nearest_console_color(color, 16);
+    }
     if (fg < 8)
       (void)snprintf(fb->fg_sgr[idx], sizeof(fb->fg_sgr[idx]), "22;3%d", fg);
     else
       (void)snprintf(fb->fg_sgr[idx], sizeof(fb->fg_sgr[idx]), "9%d", fg - 8);
+    // the VT has no bright backgrounds
     (void)snprintf(fb->bg_sgr[idx], sizeof(fb->bg_sgr[idx]), "4%d",
-                   nearest_console_color(color, 8));
+                   fg < 8 ? fg : nearest_console_color(color, 8));
   }
   return idx;
 }
@@ -221,14 +270,17 @@ static inline void out_utf8(uint32_t cp) {
   }
 }
 
+static inline bool pal_valid(struct fb* fb, uint8_t idx) {
+  return (idx != FB_PAL_THEME && idx < fb->pal_len) ||
+         (idx >= FB_PAL_NATIVE && idx < FB_PAL_TOTAL);
+}
+
 static inline const char* fg_of(struct fb* fb, uint8_t idx) {
-  if (idx == FB_PAL_THEME || idx >= fb->pal_len) return fb->theme_fg;
-  return fb->fg_sgr[idx];
+  return pal_valid(fb, idx) ? fb->fg_sgr[idx] : fb->theme_fg;
 }
 
 static inline const char* bg_of(struct fb* fb, uint8_t idx) {
-  if (idx == FB_PAL_THEME || idx >= fb->pal_len) return fb->theme_bg;
-  return fb->bg_sgr[idx];
+  return pal_valid(fb, idx) ? fb->bg_sgr[idx] : fb->theme_bg;
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)

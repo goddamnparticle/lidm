@@ -28,8 +28,12 @@ bool anim_tick(void);
 long long anim_timeout_ms(long long max_ms);
 // restore anything changed on the terminal, safe to call several times
 void anim_teardown(void);
-// a login attempt failed
+// a login attempt failed, may start the cascade easter egg
 void anim_auth_failed(void);
+// input must be ignored (cascade running)
+bool anim_blocking(void);
+// true once if the UI has to be fully redrawn (cascade finished)
+bool anim_take_redraw(void);
 
 #else
 
@@ -58,6 +62,12 @@ static inline long long anim_timeout_ms(long long max_ms) {
 }
 static inline void anim_teardown(void) {}
 static inline void anim_auth_failed(void) {}
+static inline bool anim_blocking(void) {
+  return false;
+}
+static inline bool anim_take_redraw(void) {
+  return false;
+}
 
 #endif
 
