@@ -120,11 +120,14 @@ An animation can be drawn behind the login box, set it in the `[animation]` tabl
 
 ```ini
 [animation]
-type = "colormix" # "none", "matrix", "colormix" or "gameoflife"
+# "none", "matrix", "colormix" or "gameoflife"
+type = "colormix"
 colormix_col1 = "#1E1E2E"
 colormix_col2 = "#89B4FA"
 colormix_col3 = "#CBA6F7"
 ```
+
+Comments have to be on their own line, `key = "value" # comment` doesn't parse.
 
 They only redraw what changed and write each frame at once, so they stay cheap even on a big framebuffer console. The algorithms are ported from [ly](https://codeberg.org/fairyglade/ly) (WTFPL), and so is the _cascade_ easter egg after `auth_fails` failed logins.
 
