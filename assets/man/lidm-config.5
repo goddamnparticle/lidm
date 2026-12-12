@@ -109,6 +109,52 @@ Rate (in milliseconds) at which the UI should refresh, affects clock and resize 
 Type \fBBOOL\fP, lidm logins through a login shell (e.g. `bash`) in login mode (e.g. `arg0` being `-bash`) to load `/etc/profile/, `/etc/profile.d/` and more. If this option is enabled that's bypassed entirely.
 
 
+.SS animation
+Background animation drawn behind the login box, ported from \fBly\fP. Ignored if lidm was built with \fBANIMATIONS=0\fP. Colors are \fBSTRING\fPs in the form \fB"#RRGGBB"\fP.
+.TP
+\fBtype\fP
+\fBSTRING\fP, one of \fB"none"\fP, \fB"matrix"\fP, \fB"colormix"\fP or \fB"gameoflife"\fP.
+.TP
+\fBframe_delay\fP
+\fBNUMBER\fP, milliseconds between frames, \fB0\fP uses the animation's default (matrix 45, colormix 50, gameoflife 50).
+.TP
+\fBtimeout\fP
+\fBNUMBER\fP, stop animating after this many seconds, \fB0\fP never stops.
+.TP
+\fBcolor_mode\fP
+\fBSTRING\fP, \fB"truecolor"\fP, \fB"16"\fP or \fB"auto"\fP (16 colors on the linux console, \fBTERM=linux\fP, truecolor otherwise). In 16 color mode every color is mapped to the closest one of the console palette.
+.TP
+\fBconsole_palette\fP
+\fBBOOL\fP, in 16 color mode on a linux VT, load the exact animation colors into the VT palette. The original palette is restored on exit and before a session starts. Theme colors that the console maps to the same slots are recolored too.
+.TP
+\fBauth_fails\fP
+\fBNUMBER\fP, failed logins until the screen \fIcascades\fP down (linux VT only, works with \fBtype = "none"\fP), \fB0\fP disables it.
+.TP
+\fBmatrix_fg, matrix_head\fP
+Colors of the rain and of its leading characters.
+.TP
+\fBmatrix_min_cp, matrix_max_cp\fP
+\fBNUMBER\fPs, range of unicode codepoints used for the rain (decimal, e.g. \fB12448\fP\-\fB12543\fP for katakana, which the linux console can't show).
+.TP
+\fBcolormix_col1, colormix_col2, colormix_col3\fP
+The three colors that get mixed.
+.TP
+\fBcolormix_halfblock\fP
+\fBBOOL\fP, use half blocks (\fB▀\fP) for twice the vertical resolution and smooth color blends instead of shades. Needs a font with \fB▀\fP.
+.TP
+\fBgol_fg\fP
+Color of living cells.
+.TP
+\fBgol_density\fP
+\fBNUMBER\fP, percentage of cells alive at the start.
+.TP
+\fBgol_birth, gol_survival\fP
+\fBSTRING\fPs with the neighbor counts (digits \fB0\fP\-\fB8\fP) that make a cell be born or survive, \fB"3"\fP and \fB"23"\fP are Conway's rules.
+.TP
+\fBgol_entropy\fP
+\fBNUMBER\fP, add a few random cells every this many generations so it never settles, \fB0\fP disables it.
+
+
 .SH "SEE ALSO"
 .BR lidm (1)
 .BR strftime (3)
