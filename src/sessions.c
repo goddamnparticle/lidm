@@ -82,6 +82,16 @@ struct status cb(void* _ctx, char* NULLABLE table, char* key, char* value) {
   return ret;
 }
 
+// TryExec is either an absolute path or looked up in $PATH, and has to be
+// executable
+static bool tryexec_found(const char* NNULLABLE tryexec) {
+  if (strchr(tryexec, '/') != NULL) return access(tryexec, X_OK) == 0;
+  char* path = search_path(tryexec);
+  if (path == NULL) return false;
+  free(path);
+  return true;
+}
+
 // also, always return 0 or we will break parsing and we don't want a bad
 // desktop file to break all possible sessions
 static enum SessionType session_type;
@@ -114,8 +124,15 @@ static int fn(const char* fpath, const struct stat* sb, int typeflag) {
 
   (void)fclose(fd);
 
-  // TODO: filter based on tryexec
+  // hide sessions whose TryExec program isn't installed
   // https://specifications.freedesktop.org/desktop-entry-spec/latest/recognized-keys.html
+  if (ctx.tryexec != NULL && !tryexec_found(ctx.tryexec)) {
+    log_printf("[I]  TryExec '%s' not found, skipping\n", ctx.tryexec);
+    free(ctx.tryexec);
+    free(ctx.name);
+    free(ctx.exec);
+    return 0;
+  }
   free(ctx.tryexec);
 
   // just add this to the list
